@@ -16,11 +16,20 @@ log_path = "logs"
 
 
 config_client = BonsaiClientConfig()
-client = BonsaiClient(config_client)
 
 # Load json file as simulator integration config type file
 with open('interface.json') as file:
     interface = json.load(file)
+
+with open('workspace.json') as file:
+    args = json.load(file)
+
+
+config_client.workspace = args['workspace']
+config_client.access_key = args['access_key']
+
+client = BonsaiClient(config_client)
+
 
 # Create simulator session and init sequence id
 registration_info = SimulatorInterface(
@@ -57,6 +66,8 @@ while True:
         sequence_id = event.sequence_id
         print("[{}] Last Event: {}".format(time.strftime('%H:%M:%S'), 
                                                 event.type))
+        
+        print(f'sequence id is {sequence_id}')
                                                 
 
         # Event loop
