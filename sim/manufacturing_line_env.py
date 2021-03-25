@@ -16,17 +16,24 @@ import numpy as np
 Simulation environment for multi machine simulation environment. 
 
 '''
+from line_config import 
 
-'''
-components_config = {
-
-m0 -> c0 ->m1-> c1 -> m2 -> c2 --> m3 
-}
-
-'''
+def get_machines_conveyors_sources_sets(adj):
+    conveyors = set()
+    sources = set()
+    for key in list(adj.keys()):
+        for element in adj:
+            if "source" not in element:
+                conveyors.add(element)
+            else:
+                sources.add(element)
+    return set(adj.keys()), conveyors, sources 
+            
 
 class General:
-    number_of_machines = 2   # number of General machines 
+    machines, conveyors, sources = get_machines_conveyors_sources_sets(adj)
+    number_of_machines = len(machines)   # number of General machines
+    number_of_conveyors =  len(conveyors)
     machine_infeed_buffer = 100
     machine_discharge_buffer = 100 # 
     conveyor_capacity = 1000  # in cans 
@@ -107,7 +114,7 @@ class Conveyor(General):
     @property
     def state(self):
         return self._state
-    
+   
     @speed.setter
     def speed(self, value):
         if not (self.min_speed <= value <= self.max_speed or value == 0):
@@ -141,12 +148,13 @@ class DES(General):
         self._initialize_conveyor_buffers()
         self._initialize_machines()
         self.episode_end = False 
+
         print(f'components speed are\n:', self.components_speed)
         
     def _initialize_conveyor_buffers(self):
     ## There is no input buffer for machine 1. We can safely assume that it is infinity 
         # note -1: as number of conveyors are one less than total number of machines 
-        for i in range(0, General.number_of_machines-1):
+        for machine in General.machines :
             setattr(self, "c" + str(i),  Conveyor(id = i, speed = 10, number_of_bins = General.num_conveyor_bins, env = self.env))
             print(getattr(self, "c" + str(i)))
             self.components_speed["c" + str(i)] = General.conveyor_max_speed
@@ -171,6 +179,7 @@ class DES(General):
             #self.env.process(self.can_processor_machines())
             self.update_machines_speed()
             self.update_conveyors_speed()
+            self.update_conveyors_buffers()
             
             # Reserve the place holder to define the downtime events 
             # yield Timeout()
@@ -194,19 +203,41 @@ class DES(General):
         The idea is to take machine speed and update accumulation of cans at discharge of the each machine  
 
         '''  
+        #####todo: add brain actions 
         for i in range(0, General.number_of_machines):
             print(f'now at {self.env.now} s updating mechine speed')
             machine_speed = self.components_speed['m' + str(i)]
             setattr(eval('self' + ".m" + str(i)),'speed', machine_speed)
             print(eval('self' + ".m" + str(i)))
 
+    def update_machine_adjacent_buffers(self):
+        '''
+        For each machine, we will look at the adj matrix and update number of cans in their buffers. If the buffer is full, we need to shut down the machine. 
+        '''
+        for i in range(0, General.number_of_machines):
+            infeed_buffer = 
+            discharge_buffer = 
 
-        # update number of cans at each bin
-        # for i in range(0, General.number_of_machines-1):
-        #     bin_val = getattr(self, "c"+ str(i)+ ".bin"+ str(i))
-        #     machine_speed = getattr(self, "m"+ str(i) + ".speed")
-        #     bin_capacity = getattr(self, "c" + str(i) + "bin" )
-        #     setattr(self, "c"+ str(i)+ ".bin"+ str(i), bin_val +  self.m1.speed*control_frequency)
+            print(f'now at {self.env.now} s updating mechine speed')
+            machine_speed = self.components_speed['m' + str(i)]
+            setattr(eval('self' + ".m" + str(i)),'speed', machine_speed)
+            print(eval('self' + ".m" + str(i)))
+    
+    def update_conveyor_bins():
+        pass
+
+    def update_conveyor_junctions():
+        pass
+
+
+    def update_conveyor_buffers(self):
+        
+        ### update number of cans at each bin
+        for i in range(0, General.number_of_machines-1):
+            bin_val = getattr(self, "c"+ str(i)+ ".bin"+ str(i))
+            machine_speed = getattr(self, "m"+ str(i) + ".speed")
+            bin_capacity = getattr(self, "c" + str(i) + "bin" )
+            setattr(self, "c"+ str(i)+ ".bin"+ str(i), bin_val +  self.m1.speed*control_frequency)
 
         # yield self.c1.bin1 += 
         # yield self.c2.bin1 += self.m2.speed*control_frequency
@@ -226,17 +257,19 @@ class DES(General):
         #         ## then machine speed wills be set to zero 
         # if self.m2bout == Self.General.capacity:
                 ## then mach
-
-    def update_conveyors_speed(self):
-        '''
-        The idea is to take conveyor speed and capacity and update can accumulation on the conveyor  
-        ''' 
-        print(f'now at {self.env.now} s processing can at {General.control_frequency} control frequency')
-        for i in range(0, General.number_of_machines-1):
-            print(f'now at {self.env.now} s updating conveyor speed')
-            conveyor_speed = self.components_speed['c' + str(i)]
-            setattr(eval('self' + ".c" + str(i)),'speed', conveyor_speed)
-            print(eval('self' + ".c" + str(i)))
+                # 
+        
+        
+        # def update_conveyors_speed(self):
+        # '''
+        # The idea is to take conveyor speed and capacity and update can accumulation on the conveyor  
+        # ''' 
+        # print(f'now at {self.env.now} s processing can at {General.control_frequency} control frequency')
+        # for i in range(0, General.number_of_machines-1):
+        #     print(f'now at {self.env.now} s updating conveyor speed')
+        #     conveyor_speed = self.components_speed['c' + str(i)]
+        #     setattr(eval('self' + ".c" + str(i)),'speed', conveyor_speed)
+        #     print(eval('self' + ".c" + str(i)))
 
 
         # in this section, we wil check if the conveyor is full, in this case cans are not moving forward  
