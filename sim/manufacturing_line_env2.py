@@ -146,10 +146,10 @@ class Conveyor(General):
 
 
 class DES(General):
-    def __init__(self):
+    def __init__(self,env):
         super().__init__()
         #input->m1->c1->m2->c2->m3->c3->m4->c4->m5 output 
-        self.env = simpy.Environment()
+        self.env = env
         self.components_speed = {}
         self._initialize_conveyor_buffers()
         self._initialize_machines()
@@ -163,7 +163,7 @@ class DES(General):
         id = 0 
         for conveyor in General.conveyors :
             setattr(self, conveyor,  Conveyor(id = id, speed = 10, number_of_bins = General.num_conveyor_bins, env = self.env))
-            print(getattr(self, conveyor))
+            #print(getattr(self, conveyor))
             self.components_speed[conveyor] = General.conveyor_max_speed
             id +=1 
     
@@ -172,30 +172,36 @@ class DES(General):
         id = 0 
         for machine in General.machines:
             setattr(self, machine,  Machine(id = id, speed = General.machine_max_speed))
-            print(getattr(self, machine))
+            #print(getattr(self, machine))
             self.components_speed[machine] = General.machine_max_speed
             id += 1 
 
     def processes_generator(self):  
         print('started can processing. All machines working ')
-        self.env.process(self.downtime_generator())
+        #self.env.process(self.downtime_generator())
         self.env.process(self.control_frequency_update())  # aims to update machine speed at defined control freq
         #self.env.process(self.event_driven_update())  # aims to update machine speed at when events occur 
     
     def control_frequency_update(self):
-        while not self.episode_end: 
+        while True: 
             yield self.env.timeout(General.control_frequency)
-            print(f'control freq of all events {self.env.now} s ...')
+            print('-------------------------------------------')
+            print(f'control freq event at {self.env.now} s ...')
+            #time.sleep(5)
+
             #self.env.process(self.can_processor_machines())
-            self.update_machines_speed()
-            self.update_conveyors_speed()
-            self.update_machine_adjacent_buffers()
-            self.update_conveyors_buffers()
+
             
             # Reserve the place holder to define the downtime events 
             # yield Timeout()
             # set a machine speed and state to a given mode 
             # receive speed actions from the brain 
+
+    def update_line(self):
+        self.update_machines_speed()
+        self.update_conveyors_speed()
+        #self.update_machine_adjacent_buffers()
+        # self.update_conveyors_buffers()
 
     def event_driven_update(self):
         '''
@@ -216,7 +222,7 @@ class DES(General):
         '''  
         #####todo: add brain actions 
         for machine in General.machines:
-            print(f'now at {self.env.now} s updating mechine speed')
+            #print(f'now at {self.env.now} s updating mechine speed')
             if updated_speed is None: updated_speed = self.components_speed[machine]
             setattr(eval('self.' + machine),'speed', updated_speed)
             print(eval('self.' + machine))
@@ -227,11 +233,11 @@ class DES(General):
 
         '''  
         #####todo: add brain actions 
-        for conveyor in General.machines:
-            print(f'now at {self.env.now} s updating mechine speed')
+        for conveyor in General.conveyors:
+            #print(f'now at {self.env.now} s updating conveyor speed')
             if updated_speed is None: updated_speed = self.components_speed[conveyor]
             setattr(eval('self.' + conveyor),'speed', updated_speed)
-            print(eval('self.' + conveyor))
+            #print(eval('self.' + conveyor))
 
     def update_machine_adjacent_buffers(self):
         '''
@@ -265,24 +271,30 @@ class DES(General):
                     pass
     
     
-    def update_conveyors_buffers():
+    def update_conveyors_buffers(self):
         for conveyor in General.conveyors:
             delta = getattr(eval('self.'+ conveyor), 'speed')* General.control_frequency
-            for bin_num in range(1, General.number_of_bins):
+            for bin_num in range(1, General.num_conveyor_bins):
                 the_bin =  getattr(getattr(self, conveyor), "bin"+ str(bin_num))
                 previous_bin = getattr(getattr(self, conveyor), "bin"+ str(bin_num - 1))
                 if previous_bin.level< delta:
-                    delta = previous_bin
+                    delta = previous_bin.level
                 else: 
                     pass 
 
                 if the_bin.level == the_bin.capacity:
                     # if bin is full then do nothing, i.e. delta = 0 
                     delta = 0 
-                    the_previous.get(delta)
+                # now add delta to the next buffer 
+                #print('delta for updating is: ', delta)
+                if delta>0:
+                    #update
+                    previous_bin.get(delta)
                     the_bin.put(delta)
-     
-    def update_conveyor_junctions():
+                else:
+                    #no change 
+                    pass
+    def update_conveyor_junctions(self):
         
         '''
         Rules for the junctions: mainly balancing the load between lines. 
@@ -335,32 +347,42 @@ class DES(General):
             setattr(self, "c"+ str(i)+ ".bin"+ str(i), bin_val +  self.m1.speed*control_frequency)
 
     def reset(self):
-        self.episode_end = False
-        self.processes_generator()
+        #self.episode_end = False
+        self.processes_generator()      
+
 
     def step(self, brain_actions):
-        ## update the speed dictionary for those comming from the brain 
-        for key in list(brain_actions.keys()):
-            self.components_speed[key] = brain_actions[key]
-        
-        self.env.step()
-        #self.env.run(until=2000)
-    def end_episode(self):
-        self.episode_end = True
+
         
 
-my_env = DES()
+        # update the speed dictionary for those comming from the brain 
+        for key in list(brain_actions.keys()):
+            self.components_speed[key] = brain_actions[key]
+        # update line using self.component_speed
+        self.update_line()
+        
+        print('Simulation time at step:', self.env.now) 
+        # wait for next event to happen
+        self.env.step()
+        #self.env.run(self.env.event())
+        
+
+        #self.env.run(until=2000)
+    # def end_episode(self):
+    #     self.episode_end = True
+        
+env = simpy.Environment()
+my_env = DES(env)
 my_env.reset()
-base = 20 
 iteration = 0 
 while True:
-    my_env.step(brain_actions = {'c0': base+iteration, 'm0': base+iteration, 'm1': base+iteration} )
+    my_env.step(brain_actions = {'c0': 25, 'm0': 3, 'm1': 4} )
     #input('Press Enter to continue ...')    
+
+    print(f'iteration is {iteration}')
     iteration += 1 
-    print(iteration)
-    if iteration ==10:
-        my_env.end_episode()
-        my_env = DES()
+    if iteration ==100000:
+        my_env = DES(env)
         my_env.reset()
         iteration = 0
 
