@@ -4,23 +4,24 @@ using Math
 using Goal
 
 ## define constants, part of sim config 
-const number_of_iterations = 100
+const number_of_iterations = 25
+const simulation_time_step = 1 # unitless
+
 ## control type: -1: control at fixed time frequency but no downtime event 
 ## control_type:  0: control at fixed time frequency 
 ## control type:  1: event driven, i.e. when a downtime occurs
 ## control type:  2: both at fixed control frequency and downtime
-const control_type = -1 # 0 or -1 for this project
+const control_type = 0 # 0 or -1 for this project
 ## the below control frequency does not apply to control type 1 and will be ignored
 const control_frequency = 1 # in seconds (s)
-const simulation_time_step = 1 # unitless
 
 ## Downtime event config 
 ## a random interval_downtime_event is generated in the range [interval_downtime_event_mean - interval_downtime_event_dev, interval_downtime_event_mean + interval_downtime_event_dev]
 ## a random downtime duration is generated in the range [downtime_event_duration_mean - downtime_event_duration_std, downtime_event_duration_mean + downtime_event_duration_std]
 const interval_downtime_event_mean = 100 # seconds (s) 
 const interval_downtime_event_dev = 20 #  seconds (s) 
-const downtime_event_duration_mean = 4 # seconds (s),  
-const downtime_event_duration_dev = 2 # seconds (s)
+const downtime_event_duration_mean = 15 # seconds (s),  
+const downtime_event_duration_dev = 5 # seconds (s)
 ## The following indicate possibility of multiple machines going down in parallel and at overlapping times
 ## 1 means 0 or 1 machine may go down at any point in time
 ## 2 means: 0, or 1 or 2 machines may go down at any point in time
@@ -31,28 +32,30 @@ const number_parallel_downtime_events = 1
 ## Currently only 1 configuration exists 
 const layout_configuration = 1
 
-const machine_initial_speed = 50
+const down_machine_index = 3 # It can be from -1 for random machine down or 0 to 5 for specific down machine
 const initial_bin_level = 40
-
-const down_machine_index = 5 # It can be from -1 for random machine down or 0 to 5 for specific down machine
-
 const bin_maximum_capacity = 100
 const num_conveyor_bins = 10
 const conveyor_capacity = num_conveyor_bins * bin_maximum_capacity
-const machine_min_speed = 10
+const machine_min_speed = 1
 const machine_max_speed = 100
+const machine_initial_speed = 100
 
-# const machine_BF_buffer = machine_max_speed * downtime_event_duration_mean + (10 - downtime_event_duration_mean) * machine_min_speed
-# const machine_AF_buffer = machine_max_speed * downtime_event_duration_mean + (10 - downtime_event_duration_mean) * machine_min_speed
-const infeed_prox_upper_limit = 50
-const infeed_prox_lower_limit = 50
-const discharge_prox_upper_limit = 50
-const discharge_prox_lower_limit = 50
+const infeed_prox_upper_limit = 10
+const infeed_prox_lower_limit = 10
+const discharge_prox_upper_limit = 10
+const discharge_prox_lower_limit = 10
 
 const infeedProx_index1 = 1
-const infeedProx_index2 = 4
+const infeedProx_index2 = 3
 const dischargeProx_index1 = 0
-const dischargeProx_index2 = 3
+const dischargeProx_index2 = 2
+
+const num_cans_at_discharge_index1 = (num_conveyor_bins - dischargeProx_index1 - 1) * bin_maximum_capacity + discharge_prox_lower_limit
+const num_cans_at_discharge_index2 = (num_conveyor_bins - dischargeProx_index2 - 1) * bin_maximum_capacity + discharge_prox_upper_limit
+
+const num_cans_at_infeed_index1 = (infeedProx_index1 - 1) * bin_maximum_capacity + infeed_prox_lower_limit
+const num_cans_at_infeed_index2 = (infeedProx_index2 - 1) * bin_maximum_capacity + infeed_prox_upper_limit
 
 const num_machines = 6
 const lambda_num_cans = 0
