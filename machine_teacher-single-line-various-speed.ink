@@ -22,6 +22,10 @@ const interval_downtime_event_mean = 15 # seconds (s)
 const interval_downtime_event_dev = 10 #  seconds (s) 
 const downtime_event_duration_mean = 4 # seconds (s),  
 const downtime_event_duration_dev = 3 # seconds (s)
+
+const idletime_duration_min = 2
+const idletime_duration_max = 12
+
 ## The following indicate possibility of multiple machines going down in parallel and at overlapping times
 ## 1 means 0 or 1 machine may go down at any point in time
 ## 2 means: 0, or 1 or 2 machines may go down at any point in time
@@ -34,11 +38,17 @@ const layout_configuration = 1
 
 const down_machine_index = -1 # It can be from -1 for random machine down or 0 to 5 for specific down machine
 
+const min_bin_level = 0
+const max_bin_level = 100
 const bin_maximum_capacity = 100
 const num_conveyor_bins = 10
 const conveyor_capacity = num_conveyor_bins * bin_maximum_capacity
-const machine_min_speed = [1, 2, 3, 4, 5, 6]
-const machine_max_speed = [10, 20, 30, 40, 50, 60]
+const machine_min_speed = [100, 15, 40, 40, 70, 70]
+const machine_max_speed = [120, 200, 180, 180, 180, 250]
+const machine_sum_min_speed = machine_min_speed[0] + machine_min_speed[1] + machine_min_speed[2] + 
+machine_min_speed[3] + machine_min_speed[4]  + machine_min_speed[5] 
+const machine_sum_max_speed = machine_max_speed[0] + machine_max_speed[1] + machine_max_speed[2] + 
+machine_max_speed[3] + machine_max_speed[4]  + machine_max_speed[5] 
 
 const infeed_prox_upper_limit = 50
 const infeed_prox_lower_limit = 50
@@ -55,6 +65,8 @@ const num_cans_at_discharge_index2 = (num_conveyor_bins - dischargeProx_index2 -
 
 const num_cans_at_infeed_index1 = (infeedProx_index1 - 1) * bin_maximum_capacity + infeed_prox_lower_limit
 const num_cans_at_infeed_index2 = (infeedProx_index2 - 1) * bin_maximum_capacity + infeed_prox_upper_limit
+
+const idle_penalty = -1
 
 type SimState {
     machines_actual_speed: number[6], # actual running speed of the machines
@@ -105,6 +117,7 @@ type SimConfig {
     interval_downtime_event_dev: interval_downtime_event_dev,
     downtime_event_duration_mean: downtime_event_duration_mean,   
     downtime_event_duration_dev: downtime_event_duration_dev,  
+    idletime_duration: number[6],
     number_parallel_downtime_events: number_parallel_downtime_events,
     layout_configuration: layout_configuration, 
     down_machine_index: down_machine_index,
@@ -147,49 +160,67 @@ type SimConfig {
 # number of cans after machine 0
 # return 0 if down or idle
 function machine0_output(state: SimState) {
+    if state.machines_state[0] == 0 {
+        return idle_penalty
+    }
     var machine0_throughput_scaled = state.machines_actual_speed[0] / machine_max_speed[0] # normalized number of cans processed by the machine 0
     var machine0_throughput = machine0_throughput_scaled ** 10
-    return machine0_throughput
+    return machine0_throughput * ((machine_sum_max_speed - machine_max_speed[0]) / machine_sum_max_speed)
 }
 
 # number of cans after machine 1
 # return 0 if down or idle
 function machine1_output(state: SimState) {
+    if state.machines_state[1] == 0 {
+        return idle_penalty
+    }
     var machine1_throughput_scaled = state.machines_actual_speed[1] / machine_max_speed[1] # normalized number of cans processed by the machine 1
     var machine1_throughput = machine1_throughput_scaled ** 10
-    return machine1_throughput
+    return machine1_throughput * ((machine_sum_max_speed - machine_max_speed[1]) / machine_sum_max_speed)
 }
 
 # number of cans after machine 2
 # return 0 if down or idle
 function machine2_output(state: SimState) {
+    if state.machines_state[2] == 0 {
+        return idle_penalty
+    }
     var machine2_throughput_scaled = state.machines_actual_speed[2] / machine_max_speed[2] # normalized number of cans processed by the machine 2
     var machine2_throughput = machine2_throughput_scaled ** 10
-    return machine2_throughput
+    return machine2_throughput * ((machine_sum_max_speed - machine_max_speed[2]) / machine_sum_max_speed)
 }
 
 # number of cans after machine 3
 # return 0 if down or idle
 function machine3_output(state: SimState) {
+    if state.machines_state[3] == 0 {
+        return idle_penalty
+    }
     var machine3_throughput_scaled = state.machines_actual_speed[3] / machine_max_speed[3] # normalized number of cans processed by the machine 3
     var machine3_throughput = machine3_throughput_scaled ** 10
-    return machine3_throughput
+    return machine3_throughput * ((machine_sum_max_speed - machine_max_speed[3]) / machine_sum_max_speed)
 }
 
 # number of cans after machine 4
 # return 0 if down or idle
 function machine4_output(state: SimState) {
+    if state.machines_state[4] == 0 {
+        return idle_penalty
+    }
     var machine4_throughput_scaled = state.machines_actual_speed[4] / machine_max_speed[4] # normalized number of cans processed by the machine 4
     var machine4_throughput = machine4_throughput_scaled ** 10
-    return machine4_throughput
+    return machine4_throughput * ((machine_sum_max_speed - machine_max_speed[4]) / machine_sum_max_speed)
 }
 
 # number of cans after machine 5
 # return 0 if down or idle
 function machine5_output(state: SimState) {
+    if state.machines_state[5] == 0 {
+        return idle_penalty
+    }
     var machine5_throughput_scaled = state.machines_actual_speed[5] / machine_max_speed[5] # normalized number of cans processed by the machine 5
     var machine5_throughput = machine5_throughput_scaled ** 10
-    return machine5_throughput
+    return machine5_throughput * ((machine_sum_max_speed - machine_max_speed[5]) / machine_sum_max_speed)
 }
 
 
@@ -207,7 +238,7 @@ function Reward(state: SimState) {
 }
 
 simulator Simulator(action: SimAction, config: SimConfig): SimState {
-    # package "MLO0420"
+    # package "mlo-aj-v10"
 }
 
 graph (input: ObservationState): SimAction {
@@ -224,7 +255,7 @@ graph (input: ObservationState): SimAction {
             # terminal Terminal
             training {
                 EpisodeIterationLimit: number_of_iterations,
-                NoProgressIterationLimit: 500000
+                NoProgressIterationLimit: 2000000
             }
             lesson `learn 1` {
                 scenario {
@@ -235,10 +266,11 @@ graph (input: ObservationState): SimAction {
                     interval_downtime_event_dev: interval_downtime_event_dev,
                     downtime_event_duration_mean: downtime_event_duration_mean,
                     downtime_event_duration_dev: downtime_event_duration_dev,
+                    idletime_duration: number<idletime_duration_min .. idletime_duration_max step 1> [6],
                     number_parallel_downtime_events: number_parallel_downtime_events,
                     layout_configuration: layout_configuration,
                     down_machine_index: down_machine_index,
-                    initial_bin_level: number< 1 .. 100 step 1>,
+                    initial_bin_level: number<min_bin_level .. max_bin_level step 1>,
                     bin_maximum_capacity: bin_maximum_capacity,
                     num_conveyor_bins: num_conveyor_bins,
                     conveyor_capacity: conveyor_capacity,
