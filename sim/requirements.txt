@@ -1,10 +1,11 @@
-matplotlib==3.0.3
-pandas==0.25.3
-microsoft-bonsai-api==0.1.4
-scipy==1.4.1
-bonsai-cli>=1.0.16
+# SimPy environment dependencies. Bonsai deps (microsoft-bonsai-api, bonsai-cli)
+# removed — Project Bonsai discontinued 2023. Pins from the original 2022 project
+# dropped (not installable on modern Python); re-pin during the Gymnasium port.
+matplotlib
+pandas
+scipy
 ortools
-sklearn
+scikit-learn
 simpy
 networkx
 python-dotenv

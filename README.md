@@ -124,82 +124,59 @@ function machine_output(state: SimState) {
 
 ```
 
-## Brain training
-## Results of brain training
+## Running the simulation
 
-### Create a new brain on bonsai platfrom  
-Use machine_teacher.ink that employs the following example configuration.
+> **Note on the removed Bonsai integration.** This project was originally built
+> on Microsoft Project Bonsai, which Microsoft **discontinued in 2023**. The
+> Bonsai platform glue (`bonsai_integration.py`), its credentials, and the
+> `microsoft-bonsai-api` / `bonsai-cli` dependencies have been removed — they no
+> longer run and were a security and maintenance liability. What remains is the
+> valuable part: the **SimPy discrete-event simulation** of the manufacturing
+> line (`sim/`), the heuristic baseline policies (`policies.py`), and the
+> assessment scenarios (`assessments/`). The `.ink` Inkling files are kept as a
+> historical record of the reward and goal specifications — see the Reward
+> function section above; they are the source material for porting this
+> environment to a standard **Gymnasium** interface (planned).
 
+### Setup
 
-### Before you start 
+Create the environment from `environment.yml`:
 
-- Create a conda environment using the environment.yml file.
 ```bash
-conda env update -f environment.yml 
+conda env update -f environment.yml
 ```
-The sim folder contains two main simulator scripts. 
-- The line_config.py script that is used to set up the configiration of the manufacturing line. The parameter K determines the number of machines on the line and you could change it to setup a line with your desirable number of machines (i.e., 6 or 12).
-- The manufacturing_env.py script that calls the line_config.py and then adds the specificities of manufacturing lines.
 
-### Dockerize Simulator for Scaling and add the sim package
+The `sim/` folder contains the two core simulator scripts:
 
-Sim integration with bonsai platform requires you to change directory to the parent directory, where docker file Dockerfile is located.
+- `line_config.py` sets up the manufacturing-line configuration. The parameter
+  `K` determines the number of machines; change it to set up a line with your
+  desired number (e.g., 6 or 12).
+- `manufacturing_env.py` (and the conflict-resolved `modular_machines.py`) build
+  the discrete-event line dynamics on top of `line_config.py`, exposing
+  `reset()` / `step()` / `get_states()` — the natural hooks for a Gymnasium
+  wrapper.
 
-```
-docker build -t <IMAGE_NAME> -f Dockerfile-tsp .
-az acr login --subscription <SUBSCRIPTION_ID> --name <ACR_REGISTRY_NAME
-docker tag <IMAGE_NAME> <ACR_REGISTRY_NAME>.azurecr.io/bonsai/<IMAGE_NAME>
-docker push <ACR_REGSITRY_NAME>.azurecr.io/bonsai/<IMAGE_NAME>
-```
-Note: if you don't have docker installed in your local machine, you may use "az acr build" command to build the docker image. 
+### Results: learned control vs heuristic benchmark
 
-### Create a new brain on bonsai platfrom  
-
-After you created a brain, use machine_teacher.ink and make sure to use the following values for the configuration parameters.
-
-| Episode configuration parameter  | value |
-| ---------------------- |----- |
-| simulation_time_step   |  1 |
-| control_type           |  0 |
-| control_frequency      |  1 |
-| number_of_iterations   |  100 |     
-
-
-Once pushed, you must add the simulator in the Web UI. After added, to scale with multiple simulators, one can select the simulation to scale in two ways:
-
-1) write `package "<SimName>"` in the simulator clause in inkling.
-2) click the Train button and select the simulator from the dropdown list.
-   
-### Train Brain
-
-<img src="img/learning-curve.png" alt="drawing" width="700"/> 
-
-### Asses the results and comparison with benchmark 
-
-### Assessment
-
-
-To assess the trained brain:
-
-(1) Create a custom assessment session from the Web UI. (2) Query the assessment results and compare it with heuristics based benchmarks. Note that you can use custom assessment found in `assessments` folder for various down events scenarios.
-
-#### Comparison with Benchmark 
-
-In this section, we will use a heuristic as benchmark where each machine runs at its own maximum operating speed in order to maximize the line production. Since the current euristic solutions aim to run the machines at max speed, it would cause the machines to go into idle mode (speed of 0) more frequently due to underloading/overloading of the conveyors. Note that more idle instances would also lead to more startup instances because any disruption in line operation propagates from one machine to another machine and hence would reduce the overal throughput of the line.
+The original project trained a reinforcement-learning controller and compared it
+against a heuristic benchmark in which each machine simply runs at its own
+maximum operating speed. Because the heuristic pushes every machine to max
+speed, it overloads/underloads the conveyors and drives machines into idle mode
+(speed 0) more often; each idle event then propagates disruption down the line
+and forces more startups, reducing overall throughput.
 
 <img src="img\mlo-1.png" alt="drawing" width="350"/>
-### Comparison with Benchmark 
-
 <img src="img\mlo-2.png" alt="drawing" width="350"/>
 
-On the other hand, brain learns to react to machine down events (i.e., jamming) by intelligently adjust the speed of the machines. Such adjustment of speed by the brain would avoid underloading/overloading the conveyors. Therefore, the proxes wouldn't need to shut down the machines as often and so the number of idle instances would drastically decrease. Machines would remian in active mode for much longer duration, thus, the brain is able to increase the total production by 8.49%.
-
+The learned controller instead reacts to machine-down events (e.g., jamming) by
+adjusting machine speeds to avoid overloading/underloading the conveyors, so the
+proxes shut machines down far less often and idle instances drop sharply.
+Machines stay active longer, and on the project's reported runs the learned
+controller increased total production by **8.49%** over the max-speed heuristic.
 
 <img src="img\histogram.png" alt="drawing" width="350"/>
-
 <img src="img\histogram_speed.png" alt="drawing" width="350"/>
 
-```sh
-docker run -d -p 5000:5000 <acr_name>.azurecr.io/<workspace_id>/<brain_name>:<version>
-python bonsai_integration.py --render --test
-```
+The heuristic baselines in `policies.py` run **without** any external platform —
+they make a good benchmark for any new RL controller (e.g., a Stable-Baselines3
+agent) once the SimPy environment is wrapped as a Gymnasium env.
